@@ -1,0 +1,47 @@
+name: Build Sentinel APK
+
+# Builds a real, installable debug APK in the cloud — no local Android SDK needed.
+# Runs automatically on every push, and can be triggered manually from the
+# GitHub "Actions" tab (the "Run workflow" button) — which works from a phone.
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch: {}          # lets you start a build by hand from the phone
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      # The repo may ship a stub gradle wrapper, so regenerate a real one.
+      - name: Generate Gradle wrapper
+        working-directory: sentinel_android
+        run: gradle wrapper --gradle-version 8.9 --no-daemon
+
+      - name: Build debug APK
+        working-directory: sentinel_android
+        run: ./gradlew assembleDebug --stacktrace --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentinel-debug-apk
+          path: sentinel_android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
